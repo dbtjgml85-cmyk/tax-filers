@@ -25,6 +25,24 @@ h1,h2,h3{text-wrap:balance;margin:0;font-weight:400}button,input,select{font:inh
 :focus-visible{outline:auto;outline-offset:4px;border-radius:1px}
 @media (prefers-reduced-motion:reduce){*,*::before,*::after{animation:none!important;transition:none!important}}
 </style>
+<style>
+.mode{margin:12px 0 0;font-size:12px;line-height:18px;color:var(--mute)}.mode b{font-weight:500;color:var(--ink)}
+.jump{display:flex;flex-wrap:wrap;gap:8px;margin-top:12px}
+.jump a{display:inline-flex;align-items:center;height:32px;padding:0 12px;border:1px solid var(--line);border-radius:var(--r-m);font-size:12px;color:var(--ink);text-decoration:none;transition:background-color 300ms var(--ease)}
+.jump a:hover{background:var(--accent-soft)}
+html{scroll-behavior:smooth}.card[id]{scroll-margin-top:96px}
+.bar{margin:14px 0}.bar .bl{display:flex;justify-content:space-between;gap:12px;font-size:12px;line-height:18px;color:var(--mute);margin-bottom:6px}
+.bar .bl span:last-child{color:var(--ink);white-space:nowrap}
+.bar .bt{height:8px;background:var(--line);border-radius:4px;overflow:hidden}.bar .bt i{display:block;height:100%;background:var(--good);border-radius:4px;transition:width 300ms var(--ease)}
+.ct.cp{min-width:0}.ct.cp td{white-space:normal}.ct.cp td:not(:first-child){white-space:nowrap}.ct.cp th,.ct.cp td{padding:10px 6px}
+#sec-card h2,#sec-cmp h2,#sec-tips h2{word-break:keep-all}
+.vs{display:grid;grid-template-columns:1fr 1fr;gap:12px;margin:14px 0}
+.vs>div{border:1px solid var(--line);border-radius:var(--r-s);padding:14px 16px;min-width:0}
+.vs>div.win{border-color:var(--good);background:var(--good-soft)}
+.vs span{display:block;font-size:12px;line-height:18px;color:var(--mute)}.vs b{display:block;font-size:20px;line-height:28px;font-weight:400;margin:2px 0}.vs em{display:block;font-style:normal;font-size:12px;line-height:18px;color:var(--mute)}
+.verdict{margin:0 0 6px;font-size:14px;line-height:21px}.verdict b{font-weight:500}
+@media (max-width:480px){.vs{grid-template-columns:1fr}}
+</style>
 </head>
 <body>
 
@@ -153,7 +171,8 @@ const FL=x=>Math.floor(x+1e-6);
 const T10=x=>x<0?-FL(-x/10)*10:FL(x/10)*10;
 const BR=[[0,14e6,.06],[14e6,5e7,.15],[5e7,88e6,.24],[88e6,15e7,.35],[15e7,3e8,.38],[3e8,5e8,.40],[5e8,1e9,.42],[1e9,Infinity,.45]];
 const LT_CAP={a:8e6,b:18e6,c:20e6,d:6e6};
-function calc(i){
+function calc1(i,mode){
+  const useStd=mode==='std';
   const g=i.gross,M=Math.min(12,Math.max(1,i.months||12)),high=g>7e7;
   /* 1. 근로소득금액 */
   let wd;
@@ -170,7 +189,7 @@ function calc(i){
   const hiM=T10(FL(gm*3595/100000));
   const ins4={np:i.np??npE,hi:i.hi??M*hiM,lt:i.lt??M*T10(FL(hiM*9448/71900)),ei:i.ei??M*T10(FL(gm*9/1000))};
   const insEst={np:i.np==null,hi:i.hi==null,lt:i.lt==null,ei:i.ei==null};
-  const care=ins4.hi+ins4.lt+ins4.ei;
+  let care=ins4.hi+ins4.lt+ins4.ei;
   /* 주택 관련 소득공제 */
   const own=i.house==='1',own1=i.house==='2';
   const hsav=(own&&!high)?FL(Math.min(i.subs,3e6)*.4):0;
@@ -178,7 +197,9 @@ function calc(i){
   const hA=Math.min(hsav+hloan,4e6);
   const ltCap=LT_CAP[i.lttype]||8e6;
   const hlt=(own||own1)?Math.min(i.ltint,Math.max(0,ltCap-hA)):0;
-  const housing=hA+hlt;
+  let housing=hA+hlt;
+  /* 표준세액공제를 고르면 건강·고용보험료·주택자금 소득공제와 보험·의료·교육·기부·월세 세액공제를 받지 않아요 */
+  if(useStd){care=0;housing=0}
   /* 카드 등 사용 공제 */
   const cu=high?0:i.culture;
   const cats=[['credit',i.credit,.15],['debit',i.debit,.3],['cash',i.cash,.3],['culture',cu,.3],['market',i.market,.4],['transit',i.transit,.4]];
@@ -201,21 +222,21 @@ function calc(i){
   const credBirth={1:30e4,2:50e4,3:70e4}[i.birth]||0;
   const sv=Math.min(i.pension,6e6),ir=Math.min(i.irp,Math.max(0,9e6-sv)),pr=g<=55e6?.15:.12;
   const credPen=FL(sv*pr)+FL(ir*pr);
-  const credIns=FL(Math.min(i.insurance,1e6)*.12)+FL(Math.min(i.dinsurance,1e6)*.15);
+  let credIns=FL(Math.min(i.insurance,1e6)*.12)+FL(Math.min(i.dinsurance,1e6)*.15);
   /* 의료비: 총급여 3%는 일반 가족분에서 먼저 빼고 모자라면 본인 등, 미숙아, 난임 순서로 뺌 */
   const T=FL(g*.03),A=i.medSelf,B=i.medFam,D=i.medPre,C=i.medInf;
   const j1=Math.min(7e6,Math.max(0,B-T)),j2=Math.max(0,A-Math.max(0,T-B));
   const j3=Math.max(0,D-Math.max(0,T-B-A)),j4=Math.max(0,C-Math.max(0,T-B-A-D));
-  const credMed=FL((j1+j2)*.15)+FL(j3*.2)+FL(j4*.3);
+  let credMed=FL((j1+j2)*.15)+FL(j3*.2)+FL(j4*.3);
   /* 교육비 */
   let eduK=0;const eduRows=i.edu.map(e=>{const c=Math.min(e.amt,e.type==='u'?9e6:3e6);eduK+=c;return c});
-  const eduSum=i.eduSelf+i.eduSpecial+eduK,credEdu=FL(eduSum*.15);
+  const eduSum=i.eduSelf+i.eduSpecial+eduK;let credEdu=FL(eduSum*.15);
   /* 기부금 */
   const S=wi,dSpec=Math.min(i.donSpec,S);
   const gen=i.donGen+i.donRel,gBase=Math.max(0,S-dSpec);
   const gLim=i.donRel>0?FL(gBase*.1)+Math.min(FL(gBase*.2),i.donGen):FL(gBase*.3);
   const dGen=Math.min(gen,gLim),dBase=dSpec+dGen;
-  const credDon=FL(dBase<=1e7?dBase*.15:1.5e6+(dBase-1e7)*.3);
+  let credDon=FL(dBase<=1e7?dBase*.15:1.5e6+(dBase-1e7)*.3);
   const pol=i.donPol,polX=Math.max(0,pol-1e5);
   const credPol=FL(Math.min(pol,1e5)*100/110)+FL(Math.min(polX,3e7)*.15)+FL(Math.max(0,polX-3e7)*.25);
   const hm=Math.min(i.donHome,2e7);
@@ -223,15 +244,43 @@ function calc(i){
   /* 월세, 결혼 */
   const rentOk=own&&g<=8e7&&wi<=7e7;
   const rentRate=(g<=55e6&&wi<=45e6)?.17:.15;
-  const credRent=rentOk?FL(Math.min(i.rent,1e7)*rentRate):0;
+  let credRent=rentOk?FL(Math.min(i.rent,1e7)*rentRate):0;
   const credMarry=i.marry?5e5:0;
-  const std=(care+housing+credIns+credMed+credEdu+credDon+credRent===0)?13e4:0;
+  if(useStd){credIns=0;credMed=0;credEdu=0;credDon=0;credRent=0}
+  const std=useStd?13e4:0;
   const credAll=credWork+credChild+credBirth+credPen+credIns+credMed+credEdu+credDon+credPol+credHome+credRent+credMarry+std;
   const dec=Math.max(0,tx-credAll),decL=FL(dec*.1);
   const hasPaid=i.paid!=null;
   let diffT=null,diffL=null,diff=null,paidL=null;
   if(hasPaid){paidL=FL(i.paid*.1);diffT=T10(dec-i.paid);diffL=T10(decL-paidL);diff=diffT+diffL}
-  return{g,M,high,wd,wi,heads,basicP,elder,dis,lone,personalRaw,personal,ins4,insEst,care,hsav,hloan,hA,hlt,housing,ltCap,rows,raw,basic,extra,capB,capX,mk,card,base,total,taxable,rate,tx,credWork,lim,n9,credChild,credBirth,sv,ir,pr,credPen,credIns,T,j1,j2,j3,j4,credMed,eduSum,eduK,eduRows,credEdu,dSpec,dGen,gLim,dBase,credDon,credPol,credHome,hm,credRent,rentOk,rentRate,credMarry,std,credAll,dec,decL,hasPaid,paid:i.paid,paidL,diffT,diffL,diff,pensionLeft:Math.max(0,9e6-sv-ir),pensionTotalLeft:Math.max(0,9e6-sv-ir),insTotal:ins4.np+care};
+  return{mode:useStd?'std':'special',g,M,high,wd,wi,heads,basicP,elder,dis,lone,personalRaw,personal,ins4,insEst,care,hsav,hloan,hA,hlt,housing,ltCap,rows,raw,basic,extra,capB,capX,mk,card,base,total,taxable,rate,tx,credWork,lim,n9,credChild,credBirth,sv,ir,pr,credPen,credIns,T,j1,j2,j3,j4,credMed,eduSum,eduK,eduRows,credEdu,dSpec,dGen,gLim,dBase,credDon,credPol,credHome,hm,credRent,rentOk,rentRate,credMarry,std,credAll,dec,decL,hasPaid,paid:i.paid,paidL,diffT,diffL,diff,pensionLeft:Math.max(0,9e6-sv-ir),pensionTotalLeft:Math.max(0,9e6-sv-ir),insTotal:ins4.np+care};
+}
+/* 항목별 공제와 표준세액공제(13만 원) 중 세금이 더 적은 쪽을 자동으로 골라요 */
+function calc(i){
+  const a=calc1(i,'special'),b=calc1(i,'std');
+  const ta=a.dec+a.decL,tb=b.dec+b.decL;
+  const best=tb<ta?b:a;
+  best.cmp={a,b,ta,tb};
+  return best;
+}
+/* 카드 등 사용 공제만 따로 계산 (calc1과 같은 규칙) */
+function cardDed(i){
+  const g=i.gross,high=g>7e7,nc=i.children,cu=high?0:i.culture;
+  const cats=[[i.credit,.15],[i.debit,.3],[i.cash,.3],[cu,.3],[i.market,.4],[i.transit,.4]];
+  let left=g*.25,raw=0;
+  for(const[a,r]of cats){const skip=Math.min(a,left);left-=skip;raw+=(a-skip)*r}
+  const capB=high?(nc>=2?3e6:nc===1?2.75e6:2.5e6):(nc>=2?4e6:nc===1?3.5e6:3e6),capX=high?2e6:3e6;
+  const basic=Math.min(raw,capB),mk=(i.market+i.transit)*.4+(high?0:i.culture*.3);
+  const extra=Math.min(Math.max(0,raw-basic),mk,capX);
+  return{card:FL(basic+extra),raw,capB,capX,basic,extra,mk};
+}
+/* 카드 공제가 target에 닿으려면 key 항목에 얼마를 더 써야 하는지 (닿을 수 없으면 null) */
+function minSpend(i,key,target){
+  const f=x=>cardDed({...i,[key]:i[key]+x}).card;
+  if(f(0)>=target)return 0;
+  let hi=2e9;if(f(hi)<target)return null;
+  let lo=0;for(let k=0;k<50;k++){const m=(lo+hi)/2;if(f(m)>=target)hi=m;else lo=m}
+  return Math.ceil(hi/1000)*1000;
 }
 /* ---------- 간소화 자료 PDF 읽기 ---------- */
 function itemsToLines(items){
@@ -359,6 +408,98 @@ function input(){
     donPol:n('f-donPol'),donHome:n('f-donHome'),donSpec:n('f-donSpec'),donGen:n('f-donGen'),donRel:n('f-donRel'),
     house:$('f-house').value,rent:n('f-rent'),subs:n('f-subs'),loan:n('f-loan'),ltint:n('f-ltint'),lttype:$('f-lttype').value};
 }
+
+/* ---------- 소비 한도, 공제 방식 비교, 세금 줄이기 ---------- */
+const tot=x=>{const r=calc(x);return r.dec+r.decL};
+function cardCard(inp,r,base){
+  const c=cardDed(inp),hi=r.high;
+  const startLeft=Math.max(0,r.base-r.total);
+  const pB=c.capB?Math.min(100,c.basic/c.capB*100):0,pX=c.capX?Math.min(100,c.extra/c.capX*100):0;
+  const full=c.card>=c.capB+c.capX;
+  const bar=(l,v,m,p)=>`<div class="bar"><div class="bl"><span>${l}</span><span>${won(v)} / ${won(m)}원</span></div><div class="bt"><i style="width:${p.toFixed(1)}%"></i></div></div>`;
+  const opts=[['신용카드','credit',15],['체크카드·현금영수증','debit',30],['전통시장·대중교통','market',40]];
+  const rows=[];
+  for(const[nm,key,rt]of opts){
+    const x=minSpend(inp,key,c.capB);
+    if(x===null)continue;
+    const sv=x>0?base-tot({...inp,[key]:inp[key]+x}):0;
+    if(x>0)rows.push(`<tr><td>${nm}</td><td>${rt}%</td><td>${won(x)}원</td><td>${won(sv)}원</td></tr>`);
+  }
+  let xr='';
+  if(c.extra<c.capX){
+    const x=minSpend(inp,'market',c.capB+c.capX);
+    if(x!==null&&x>0){const sv=base-tot({...inp,market:inp.market+x});xr=`<tr><td>전통시장·대중교통<br><span class="why" style="display:inline">${rows.length?'기본 한도와 추가 한도를 모두 채울 때':'추가 한도를 채울 때'}</span></td><td>40%</td><td>${won(x)}원</td><td>${won(sv)}원</td></tr>`}
+  }
+  const startMsg=startLeft>0?`공제는 총급여의 25%(${won(r.base)}원)를 넘게 쓴 부분부터 시작돼요. 지금까지 ${won(r.total)}원을 써서 시작선까지 <b>${won(startLeft)}원</b> 남았어요. 시작선 아래 금액은 어디에 쓰든 공제가 없어요.`
+    :`공제는 총급여의 25%(${won(r.base)}원)를 넘게 쓴 부분부터 시작돼요. 지금까지 ${won(r.total)}원을 써서 시작선을 <b>${won(r.total-r.base)}원</b> 넘었어요.`;
+  return `<section class="card" id="sec-card">
+    <h2>카드 소비, 얼마까지 써야 공제가 가장 클까요</h2>
+    <p class="note" style="margin-top:0">${startMsg}</p>
+    ${bar('기본 한도',c.basic,c.capB,pB)}
+    ${bar('추가 한도 (전통시장·대중교통'+(hi?'':'·문화체육')+')',c.extra,c.capX,pX)}
+    ${full?`<p class="tip">카드 공제 한도를 모두 채웠어요. 지금부터 쓰는 돈은 공제가 늘지 않으니 편한 결제 수단을 쓰세요.</p>`:`
+    <h3 class="h3s">한도를 채우려면 올해 안에 이만큼 더 쓰면 돼요</h3>
+    <div class="scroll"><table class="ct cp"><thead><tr><th>결제 수단</th><th>공제율</th><th>${rows.length?'한도까지 더 쓸 금액':'더 쓸 금액'}</th><th>줄어드는 세금</th></tr></thead><tbody>${rows.join('')}${xr}</tbody></table></div>
+    <p class="note">${rows.length?'기본 한도를 채울 때':'추가 한도를 채울 때'} 한 가지 수단으로 쓰는 경우의 금액이에요. 같은 금액을 신용카드 대신 체크카드·현금영수증으로 쓰면 공제액이 2배, 전통시장·대중교통으로 쓰면 약 2.7배예요. 줄어드는 세금은 소득세와 지방소득세를 합친 값이에요.</p>`}
+    <p class="tip">세금을 줄이려고 일부러 더 쓰면 손해예요. 쓴 돈보다 줄어드는 세금이 훨씬 작기 때문이에요. 어차피 쓸 돈의 결제 수단만 바꾸는 것이 이득이에요. 12월 31일까지 사용한 금액만 올해 공제에 들어가요.</p>
+  </section>`;
+}
+function cmpCard(inp,r){
+  const A=r.cmp.a,B=r.cmp.b,ta=r.cmp.ta,tb=r.cmp.tb;
+  const w=(patch)=>calc1({...inp,...patch},'special');
+  const eff=(patch)=>{const x=w(patch);return (x.dec+x.decL)-ta};
+  const items=[];
+  const add=(nm,amt,unit,patch)=>{if(amt>0)items.push({nm,amt,unit,e:eff(patch)})};
+  add('건강·장기요양·고용보험료',A.care,'소득공제',{hi:0,lt:0,ei:0});
+  add('주택 관련 (청약저축·전세대출·장기주택 이자)',A.housing,'소득공제',{subs:0,loan:0,ltint:0});
+  add('보장성보험료',A.credIns,'세액공제',{insurance:0,dinsurance:0});
+  add('의료비',A.credMed,'세액공제',{medSelf:0,medFam:0,medPre:0,medInf:0});
+  add('교육비',A.credEdu,'세액공제',{eduSelf:0,eduSpecial:0,edu:inp.edu.map(e=>({...e,amt:0}))});
+  add('기부금 (법정·일반·종교)',A.credDon,'세액공제',{donSpec:0,donGen:0,donRel:0});
+  add('월세',A.credRent,'세액공제',{rent:0});
+  const trs=items.map(x=>`<tr><td>${x.nm}<br><span class="why" style="display:inline">${x.unit}</span></td><td>${won(x.amt)}원</td><td>${won(x.e)}원</td></tr>`).join('');
+  const sumE=items.reduce((a,x)=>a+x.e,0);
+  const stdWins=tb<ta,diff=Math.abs(ta-tb);
+  const verdict=stdWins?`<b>표준세액공제가 ${won(diff)}원 더 유리해요.</b> 항목별로 받는 공제가 13만 원(지방소득세 포함 약 14만 3천 원) 효과에도 못 미쳐요. 계산기는 이 방법을 적용했어요.`
+    :(diff===0?`<b>두 방법의 세금이 같아요.</b>`:`<b>항목별 공제가 ${won(diff)}원 더 유리해요.</b> 계산기는 항목별 공제를 적용했어요.`);
+  return `<section class="card" id="sec-cmp">
+    <h2>항목별 공제 vs 표준세액공제</h2>
+    <p class="note" style="margin-top:0">두 방법은 <b style="color:var(--ink);font-weight:500">둘 중 하나만</b> 고를 수 있어요. 건강보험료·고용보험료·주택자금·보험료·의료비·교육비·기부금·월세 공제를 하나라도 받으면 표준세액공제 13만 원은 받을 수 없어요. 계산기는 세금이 더 적은 쪽을 자동으로 골라요.</p>
+    <div class="vs">
+      <div class="${stdWins?'':'win'}"><span>항목별 공제</span><b>${won(ta)}원</b><em>최종 세금(소득세+지방소득세)</em></div>
+      <div class="${stdWins?'win':''}"><span>표준세액공제 13만 원</span><b>${won(tb)}원</b><em>최종 세금(소득세+지방소득세)</em></div>
+    </div>
+    <p class="verdict">${verdict}</p>
+    ${items.length?`<h3 class="h3s">항목별 공제에서 각 항목이 줄여 주는 세금</h3>
+    <div class="scroll"><table class="ct cp"><thead><tr><th>항목</th><th>공제 금액</th><th>줄어드는 세금</th></tr></thead><tbody>${trs}</tbody></table></div>
+    <p class="note">줄어드는 세금은 그 항목만 뺐을 때와 비교한 값이라 모두 더하면 전체 효과(${won(sumE)}원)와 조금 달라질 수 있어요. 소득공제는 금액에 세율을 곱한 만큼, 세액공제는 공제액이 그대로 세금을 줄여요.</p>`:`<p class="note">받을 수 있는 항목별 공제가 없어서 표준세액공제가 적용돼요.</p>`}
+    <p class="note">표준세액공제 13만 원이 이기려면 위 항목들의 효과를 모두 더해도 13만 원 안팎이어야 해요. 연봉이 낮고 다른 공제 항목이 거의 없으면 표준세액공제가, 보험료 부담이 크거나 의료비·교육비·기부금·월세가 있으면 항목별 공제가 유리한 경우가 많아요. 의료비·교육비·기부금처럼 증빙이 필요한 항목은 회사에 제출해야 반영돼요.</p>
+  </section>`;
+}
+function tipsCard(inp,r,base){
+  const L=[];
+  const add=(nm,amt,patch,note)=>{if(amt<=0)return;const sv=base-tot({...inp,...patch});if(sv>0)L.push({nm,amt,sv,note})};
+  const addP=Math.max(0,6e6-r.sv),addI=Math.max(0,r.pensionLeft-addP);
+  add('연금저축·IRP 한도까지 채우기',addP+addI,{pension:inp.pension+addP,irp:inp.irp+addI},`납입액의 ${Math.round(r.pr*100)}%를 세금에서 빼 줘요. 돈은 내 연금계좌에 쌓여요. 연금저축 600만 원, IRP 포함 900만 원까지예요.`);
+  if(inp.donPol<1e5)add('정치자금 기부 10만 원',1e5-inp.donPol,{donPol:1e5},'10만 원까지는 낸 돈의 110분의 100을 돌려받아서 사실상 부담이 없어요.');
+  if(inp.donHome<1e5)add('고향사랑 기부 10만 원',1e5-inp.donHome,{donHome:1e5},'10만 원까지 110분의 100을 돌려받고, 기부액의 30% 안에서 답례품도 받을 수 있어요.');
+  if(inp.house==='1'&&!r.high&&inp.subs<3e6)add('주택청약종합저축 300만 원까지',3e6-inp.subs,{subs:3e6},'집이 없는 세대주만 받아요. 납입액의 40%를 소득에서 빼 줘요.');
+  L.sort((a,b)=>b.sv-a.sv);
+  const trs=L.map(x=>`<tr><td>${x.nm}<br><span class="why" style="display:inline">${x.note}</span></td><td>${won(x.amt)}원</td><td>${won(x.sv)}원</td></tr>`).join('');
+  const medT=r.T,medSum=inp.medSelf+inp.medFam+inp.medPre+inp.medInf;
+  const st=[];
+  st.push(`의료비는 총급여의 3%(${won(medT)}원)를 넘는 금액부터 공제돼요. 지금 의료비는 ${won(medSum)}원이에요.${medSum<medT?' 그 기준에 못 미치니 올해 병원비를 일부러 늘릴 필요는 없어요. 의료비 영수증은 빠짐없이 챙겨 두세요.':''}`);
+  st.push('맞벌이라면 의료비는 총급여가 적은 배우자에게 몰아주는 쪽이 유리해요. 공제가 시작되는 기준(총급여의 3%)이 더 낮기 때문이에요.');
+  st.push('카드 사용액은 총급여의 25%를 넘게 쓴 사람만 공제를 받아요. 부부 중 한 명이 카드를 몰아서 쓰는 쪽이 보통 유리하고, 세율이 높은 쪽(총급여가 많은 쪽)에 몰면 효과가 커요.');
+  st.push('부양가족 공제는 부부 중 한 명만 받을 수 있어요. 소득이 높은 쪽이 받는 것이 보통 유리해요.');
+  return `<section class="card" id="sec-tips">
+    <h2>세금 더 줄이는 방법</h2>
+    ${L.length?`<p class="note" style="margin-top:0">12월 31일까지 할 수 있는 것만 골랐어요. 금액은 지금 입력한 내용에 더했을 때의 효과예요.</p>
+    <div class="scroll"><table class="ct cp"><thead><tr><th>할 수 있는 일</th><th>더 낼 금액</th><th>줄어드는 세금</th></tr></thead><tbody>${trs}</tbody></table></div>`:`<p class="note" style="margin-top:0">지금 입력한 내용에서 올해 안에 더 줄일 수 있는 항목은 보이지 않아요.</p>`}
+    <ul class="as" style="margin-top:12px">${st.map(x=>`<li>${x}</li>`).join('')}</ul>
+    <p class="note">줄어드는 세금은 소득세와 지방소득세를 합친 추정치예요. 세금을 줄이려고 필요 없는 돈을 쓰지는 마세요.</p>
+  </section>`;
+}
 function render(){
   const out=$('out'),tl=$('top-lab'),ta=$('top-amt'),tr=$('top-res');
   const inp=input(),g=inp.gross;
@@ -414,18 +555,21 @@ function render(){
   cr.push(row('근로소득 세액공제',won(r.credWork)+'원',{minus:1,why:`직장인 기본 세액공제이고 한도는 ${won(r.lim)}원이에요.`}));
   if(r.credChild||r.credBirth)cr.push(row('자녀 세액공제',won(r.credChild+r.credBirth)+'원',{minus:1,why:[r.credChild?`만 9세 이상 자녀 ${r.n9}명 ${won(r.credChild)}원`:'',r.credBirth?`올해 출산·입양 ${won(r.credBirth)}원`:''].filter(Boolean).join(' + ')}));
   cr.push(row('연금저축·IRP 세액공제',won(r.credPen)+'원',{minus:1,why:`연금저축 ${won(r.sv)}원 + IRP ${won(r.ir)}원에 ${Math.round(r.pr*100)}% 적용`}));
-  cr.push(row('보장성보험 세액공제',won(r.credIns)+'원',{minus:1,why:'일반 보험료 연 100만 원까지 12%, 장애인전용은 15%'}));
-  if(inp.medSelf+inp.medFam+inp.medPre+inp.medInf>0)cr.push(row('의료비 세액공제',won(r.credMed)+'원',{minus:1,why:`총급여의 3%(${won(r.T)}원)를 넘는 의료비만 공제돼요.<br>공제 대상 의료비: 일반 가족 ${won(r.j1)}원 + 본인 등 ${won(r.j2)}원${r.j3?` + 미숙아 ${won(r.j3)}원`:''}${r.j4?` + 난임 ${won(r.j4)}원`:''}`}));
-  if(r.eduSum>0)cr.push(row('교육비 세액공제',won(r.credEdu)+'원',{minus:1,why:`공제 대상 교육비 ${won(r.eduSum)}원의 15%${r.eduK<inp.edu.reduce((a,e)=>a+e.amt,0)?'<br>가족 교육비는 1명당 한도(취학 전·초중고 300만 원, 대학생 900만 원)까지만 넣었어요.':''}`}));
-  if(r.credDon>0)cr.push(row('기부금 세액공제',won(r.credDon)+'원',{minus:1,why:`공제 대상 기부금 ${won(r.dBase)}원, 1천만 원까지 15%, 넘는 부분은 30%`}));
+  const sp=r.mode!=='std';
+  if(sp)cr.push(row('보장성보험 세액공제',won(r.credIns)+'원',{minus:1,why:'일반 보험료 연 100만 원까지 12%, 장애인전용은 15%'}));
+  if(sp&&inp.medSelf+inp.medFam+inp.medPre+inp.medInf>0)cr.push(row('의료비 세액공제',won(r.credMed)+'원',{minus:1,why:`총급여의 3%(${won(r.T)}원)를 넘는 의료비만 공제돼요.<br>공제 대상 의료비: 일반 가족 ${won(r.j1)}원 + 본인 등 ${won(r.j2)}원${r.j3?` + 미숙아 ${won(r.j3)}원`:''}${r.j4?` + 난임 ${won(r.j4)}원`:''}`}));
+  if(sp&&r.eduSum>0)cr.push(row('교육비 세액공제',won(r.credEdu)+'원',{minus:1,why:`공제 대상 교육비 ${won(r.eduSum)}원의 15%${r.eduK<inp.edu.reduce((a,e)=>a+e.amt,0)?'<br>가족 교육비는 1명당 한도(취학 전·초중고 300만 원, 대학생 900만 원)까지만 넣었어요.':''}`}));
+  if(sp&&r.credDon>0)cr.push(row('기부금 세액공제',won(r.credDon)+'원',{minus:1,why:`공제 대상 기부금 ${won(r.dBase)}원, 1천만 원까지 15%, 넘는 부분은 30%`}));
   if(r.credPol>0)cr.push(row('정치자금 기부금 세액공제',won(r.credPol)+'원',{minus:1,why:'10만 원까지 110분의 100, 넘는 부분은 15%'}));
   if(r.credHome>0)cr.push(row('고향사랑 기부금 세액공제',won(r.credHome)+'원',{minus:1,why:'10만 원까지 110분의 100, 10~20만 원은 40%, 20만 원 초과는 15%'}));
-  if(r.credRent>0)cr.push(row('월세 세액공제',won(r.credRent)+'원',{minus:1,why:`월세 연 1천만 원까지 ${Math.round(r.rentRate*100)}%`}));
+  if(sp&&r.credRent>0)cr.push(row('월세 세액공제',won(r.credRent)+'원',{minus:1,why:`월세 연 1천만 원까지 ${Math.round(r.rentRate*100)}%`}));
   if(r.credMarry>0)cr.push(row('결혼 세액공제',won(r.credMarry)+'원',{minus:1,why:'혼인신고한 해에 1인당 50만 원, 평생 한 번'}));
-  if(r.std>0)cr.push(row('표준 세액공제',won(r.std)+'원',{minus:1,why:'특별공제를 하나도 신청하지 않아서 13만 원이 자동 적용돼요.'}));
+  if(r.std>0)cr.push(row('표준 세액공제',won(r.std)+'원',{minus:1,why:'항목별 공제(건강보험료·보험·의료·교육·기부·월세 등)보다 세금이 더 적게 나와서 표준세액공제 13만 원을 적용했어요.'}));
   const overCr=r.credAll>r.tx?`<p class="note">공제 합계(${won(r.credAll)}원)가 계산된 세금보다 커서, 최종 소득세는 0원까지만 줄어요.</p>`:'';
   const tipP=r.pensionLeft>0?`<p class="tip">연금저축·IRP는 합쳐서 900만 원까지 공제돼요. 지금 ${won(r.pensionLeft)}원을 더 넣으면 약 ${won(FL(r.pensionLeft*r.pr))}원의 세금을 줄일 수 있어요. 연금저축 한도는 600만 원이고, 나머지는 IRP로 채워야 해요.</p>`:'';
 
+  const base0=r.dec+r.decL;
+  const xtra=cardCard(inp,r,base0)+cmpCard(inp,r)+tipsCard(inp,r,base0);
   out.innerHTML=`
   ${W.length?`<section class="warnbox"><b>입력을 확인해 주세요</b><ul>${W.map(x=>`<li>${x}</li>`).join('')}</ul></section>`:''}
   <section class="card sum">
@@ -437,6 +581,8 @@ function render(){
       ${row('최종 내야 할 세금 합계',won(dTot)+'원',{t:1})}
     </table>
     <p class="note" style="margin:0">정산 금액은 소득세·지방소득세 각각 10원 미만을 버려요. 환급액은 그만큼 조금 적게 나옵니다.</p>
+    <p class="mode">적용한 방식: <b>${r.mode==='std'?'표준세액공제 13만 원':'항목별 공제'}</b></p>
+    <nav class="jump"><a href="#sec-card">카드 소비 한도</a><a href="#sec-cmp">공제 방식 비교</a><a href="#sec-tips">세금 더 줄이기</a></nav>
   </section>
 
   <section class="card">
@@ -453,7 +599,7 @@ function render(){
     <table class="tbl">
       ${row('인적공제 (본인·가족)',won(r.personal)+'원',{minus:1,why:persWhy})}
       ${row('국민연금',won(r.ins4.np)+'원',{minus:1,why:r.insEst.np?'총급여로 추정한 연 납부액':'직접 입력한 값'})}
-      ${row('건강·장기요양·고용보험',won(r.care)+'원',{minus:1,why:`건강 ${won(r.ins4.hi)} + 장기요양 ${won(r.ins4.lt)} + 고용 ${won(r.ins4.ei)}${r.insEst.hi||r.insEst.lt||r.insEst.ei?'<br>직접 입력하지 않은 항목은 총급여로 추정한 값이에요.':''}`})}
+      ${r.mode==='std'?row('건강·장기요양·고용보험','0원',{minus:1,why:'표준세액공제를 고른 경우에는 이 공제를 받지 않아요. 아래 비교표를 확인하세요.'}):row('건강·장기요양·고용보험',won(r.care)+'원',{minus:1,why:`건강 ${won(r.ins4.hi)} + 장기요양 ${won(r.ins4.lt)} + 고용 ${won(r.ins4.ei)}${r.insEst.hi||r.insEst.lt||r.insEst.ei?'<br>직접 입력하지 않은 항목은 총급여로 추정한 값이에요.':''}`})}
       ${housingRow}
       ${row('카드·현금영수증·시장·대중교통 사용 공제',won(r.card)+'원',{minus:1,why:'아래 표에서 계산 과정을 볼 수 있어요.'})}
       ${row('세금을 매기는 기준 금액 (과세표준)',won(r.taxable)+'원',{t:1})}
@@ -493,6 +639,8 @@ function render(){
       ${row(r.diff<0?'돌려받을 금액':'더 내야 할 금액',won(Math.abs(r.diff))+'원',{t:1,why:'각각 10원 미만을 버린 뒤 더한 값이에요.'})}
     </table>`:`<p class="note" style="margin-top:0">왼쪽 "이미 낸 세금"에 급여명세서의 소득세 1년 합계를 넣으면 환급액이나 추가 납부액이 계산돼요.</p>`}
   </section>
+
+  ${xtra}
 
   <section class="card">
     <h2>계산에 쓴 가정</h2>
