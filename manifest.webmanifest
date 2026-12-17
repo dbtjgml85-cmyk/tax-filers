@@ -1,0 +1,19 @@
+{
+  "name": "모의 연말정산",
+  "short_name": "연말정산",
+  "description": "2026년 귀속 연말정산 환급액·추가 납부액을 미리 계산해 보는 모의 계산기",
+  "lang": "ko",
+  "id": "/",
+  "start_url": "/?source=pwa",
+  "scope": "/",
+  "display": "standalone",
+  "orientation": "any",
+  "background_color": "#F8F8F8",
+  "theme_color": "#33383C",
+  "categories": ["finance", "utilities"],
+  "icons": [
+    { "src": "/icons/icon-192.png", "sizes": "192x192", "type": "image/png", "purpose": "any" },
+    { "src": "/icons/icon-512.png", "sizes": "512x512", "type": "image/png", "purpose": "any" },
+    { "src": "/icons/icon-maskable-512.png", "sizes": "512x512", "type": "image/png", "purpose": "maskable" }
+  ]
+}
